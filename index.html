@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Tricolor Care</title>
+  <style>
+    body { margin:0; font-family: Arial; background:#f5f5f5; }
+    header { background:green; color:white; padding:15px; text-align:center; }
+    .container { padding:20px; }
+    input, select, button { width:100%; padding:10px; margin:8px 0; }
+    button { background:orange; color:white; border:none; cursor:pointer; }
+    .card { background:white; padding:15px; border-radius:10px; margin-top:10px; }
+    .hidden { display:none; }
+    .sidebar { width:200px; background:#222; color:white; height:100vh; padding:15px; }
+    .flex { display:flex; }
+  </style>
+</head>
+
+<body>
+
+<header>
+  <h2>🇮🇳 Tricolor Care</h2>
+</header>
+
+<div class="container">
+
+<!-- LOGIN -->
+<div id="loginBox" class="card">
+  <h3>Login</h3>
+  <select id="role">
+    <option value="client">Client</option>
+    <option value="worker">Worker</option>
+  </select>
+  <input id="name" placeholder="Name">
+  <button onclick="login()">Login</button>
+
+  <h4>OR Phone OTP</h4>
+  <input id="phone" placeholder="+91XXXXXXXXXX">
+  <div id="recaptcha"></div>
+  <button onclick="sendOTP()">Send OTP</button>
+  <input id="otp" placeholder="Enter OTP">
+  <button onclick="verifyOTP()">Verify</button>
+</div>
+
+<!-- DASHBOARD -->
+<div id="dashboard" class="hidden flex">
+
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <h3>Menu</h3>
+    <p onclick="show('home')">Home</p>
+    <p onclick="show('patient')">Patient</p>
+    <p onclick="show('worker')">Worker</p>
+    <p onclick="show('payment')">Payment</p>
+  </div>
+
+  <!-- Content -->
+  <div style="flex:1; padding:20px">
+
+    <div id="home">
+      <h2>Welcome <span id="userName"></span></h2>
+    </div>
+
+    <!-- PATIENT -->
+    <div id="patient" class="hidden">
+      <div class="card">
+        <h3>Add Patient</h3>
+        <input id="pname" placeholder="Patient Name">
+        <input id="condition" placeholder="Condition">
+        <button onclick="savePatient()">Save</button>
+      </div>
+
+      <div class="card">
+        <h3>Live Patients</h3>
+        <div id="patientList"></div>
+      </div>
+    </div>
+
+    <!-- WORKER -->
+    <div id="worker" class="hidden">
+      <div class="card">
+        <h3>Attendance</h3>
+        <button onclick="markAttendance()">Mark Present</button>
+        <p id="att"></p>
+      </div>
+
+      <div class="card">
+        <h3>Tracking</h3>
+        <button onclick="track()">Check-In Location</button>
+      </div>
+    </div>
+
+    <!-- PAYMENT -->
+    <div id="payment" class="hidden">
+      <div class="card">
+        <h3>Pay Now</h3>
+        <a href="upi://pay?pa=yourupi@upi&pn=TricolorCare&am=500">Pay ₹500</a>
+      </div>
+
+      <div class="card">
+        <button onclick="sendWhatsApp()">Send WhatsApp Update</button>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+</div>
+
+<!-- FIREBASE -->
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js"></script>
+
+<script>
+const firebaseConfig = {
+  apiKey: "YOUR_API_KEY",
+  authDomain: "YOUR_DOMAIN",
+  projectId: "YOUR_PROJECT_ID"
+};
+
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.firestore();
+
+// LOGIN
+function login(){
+  let name = document.getElementById("name").value;
+  if(!name){ alert("Enter name"); return; }
+
+  document.getElementById("loginBox").style.display="none";
+  document.getElementById("dashboard").style.display="flex";
+  document.getElementById("userName").innerText=name;
+}
+
+// NAVIGATION
+function show(id){
+  ["home","patient","worker","payment"].forEach(i=>{
+    document.getElementById(i).style.display="none";
+  });
+  document.getElementById(id).style.display="block";
+}
+
+// OTP
+let confirmationResult;
+function sendOTP(){
+  let phone=document.getElementById("phone").value;
+  window.recaptchaVerifier=new firebase.auth.RecaptchaVerifier('recaptcha');
+  auth.signInWithPhoneNumber(phone,window.recaptchaVerifier)
+  .then(res=>{confirmationResult=res; alert("OTP Sent");});
+}
+
+function verifyOTP(){
+  let code=document.getElementById("otp").value;
+  confirmationResult.confirm(code).then(()=>alert("Login Success"));
+}
+
+// SAVE PATIENT
+function savePatient(){
+  let name=document.getElementById("pname").value;
+  let condition=document.getElementById("condition").value;
+
+  db.collection("patients").add({
+    name:name,
+    condition:condition,
+    time:new Date()
+  });
+}
+
+// LIVE DATA
+db.collection("patients").onSnapshot(snap=>{
+  let html="";
+  snap.forEach(doc=>{
+    let d=doc.data();
+    html+=`<p>${d.name} - ${d.condition}</p>`;
+  });
+  document.getElementById("patientList").innerHTML=html;
+});
+
+// ATTENDANCE
+function markAttendance(){
+  document.getElementById("att").innerText="Present ✅";
+}
+
+// TRACKING
+function track(){
+  navigator.geolocation.getCurrentPosition(pos=>{
+    db.collection("tracking").add({
+      lat:pos.coords.latitude,
+      lng:pos.coords.longitude
+    });
+    alert("Location Saved");
+  });
+}
+
+// WHATSAPP
+function sendWhatsApp(){
+  let url="https://wa.me/91XXXXXXXXXX?text=Patient update ready";
+  window.open(url);
+}
+</script>
+
+</body>
+</html>
